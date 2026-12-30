@@ -1,0 +1,39 @@
+# An installable archive of a branch, for a try on goggles before a release. Not attested, never published:
+# download "tinkerglass-mod" from the run's artifacts.
+name: Test build
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: mod
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: tinkerglass-org/tinkerglass
+          ref: f42ea8670afaf4c8f49b584ff5406ca27c89890d
+          path: platform
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: mod/test/run.sh platform
+      - run: pnpm install --frozen-lockfile
+        working-directory: platform
+      - run: pnpm tg dev pack --dir=../mod
+        working-directory: platform
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tinkerglass-mod
+          path: platform/out/tinkerglass-mod*.zip
+          if-no-files-found: error

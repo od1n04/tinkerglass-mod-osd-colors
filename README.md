@@ -9,8 +9,23 @@ goggles' **own** white OSD text (battery, bitrate, timer and more): rainbow, neo
 |---|---|
 | Colour | Off, Rainbow, Neon, Fire, Pink, Cyan, Green, Orange |
 | Strip width | 12 to 96 px |
+| Dynamic alerts | On, Off |
+| Bitrate warning, critical | orange at 25 Mbps or less, red at 15 Mbps or less |
+| Latency warning, critical | orange at 35 ms or more, red at 50 ms or more |
+| Battery alerts | Off, On; orange at 30 % or less, red at 15 % or less |
 
-Both apply live. The flight controller's overlay is not touched; the OSD Fonts mod does that.
+All apply live. The flight controller's overlay is not touched; the OSD Fonts mod does that.
+
+## Dynamic alerts
+
+Bitrate and latency turn orange or red when they cross a limit, also with the colour off. With Rainbow, Fire and
+Orange, which contain those colours themselves, an alert is drawn in strips of the alert colour and white.
+
+- **An aid only.** Keep watching DJI's own warnings.
+- Not confirmed on goggles yet: the mod reads value and unit from one text ("25 Mbps"). If DJI draws them as two texts,
+  no alert appears. The log lists each kind of text with a number once per start, digits replaced by 0.
+- Battery alerts are off by default: a text does not say what its percentage is of, so any other one can turn red too.
+- A bitrate of 0 is taken as no link, not as an alert.
 
 ## How it works
 
@@ -38,4 +53,4 @@ other fonts, warning colours, and a UI without the needed functions.
 
 ## Origin
 
-Written with the help of an AI assistant (Claude). License: AGPL-3.0-or-later, see [LICENSE](LICENSE).
+Dynamic alerts by [Mick51](https://github.com/Mick51). Written with the help of an AI assistant (Claude). License: AGPL-3.0-or-later, see [LICENSE](LICENSE).

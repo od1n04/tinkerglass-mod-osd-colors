@@ -7,19 +7,22 @@
   "sdk": "^1.0.0",
   "id": "osd_colors",
   "name": "OSD Colors",
-  "version": "0.1.2",
-  "summary": "Colours DJI's own white OSD text: battery, bitrate, timer and more.",
-  "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
+  "version": "0.2.0",
+  "summary": "Colours DJI's own white OSD text with optional dynamic orange/red alarms.",
+  "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour, and highlights bitrate, latency and, if turned on, percentages in orange (warning) or red (critical) when thresholds are crossed. An aid only: keep watching DJI's own warnings. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
   "authors": [
     {
       "name": "Odin"
+    },
+    {
+      "name": "Mick51"
     }
   ],
   "license": "AGPL-3.0-or-later",
   "maturity": "alpha",
   "default": false,
   "capabilities": [
-    "interposes EwLoadResource, ViewsText_Draw and CoreRoot__DoesNeedUpdate in dji_glasses to change the colour of white OSD text while it is drawn, and to redraw the screen once after a change of the settings"
+    "interposes EwLoadResource, ViewsText_Draw and CoreRoot__DoesNeedUpdate in dji_glasses to change the colour of white OSD text while it is drawn (including dynamic orange/red threshold alerts), and to redraw the screen once after a change of the settings"
   ],
   "build": {
     "preload": {
@@ -63,6 +66,135 @@
         ]
       },
       "help": "Width of one colour strip."
+    },
+    "dynamic_alerts": {
+      "type": "enum",
+      "label": "Dynamic alerts",
+      "default": "On",
+      "live": true,
+      "options": [
+        "On",
+        "Off"
+      ],
+      "help": "Bitrate and latency in orange (warning) or red (critical)."
+    },
+    "bitrate_warn": {
+      "type": "int",
+      "label": "Bitrate warning",
+      "default": 25,
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "unit": "Mbps",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Orange alarm when bitrate is at or below this value."
+    },
+    "bitrate_crit": {
+      "type": "int",
+      "label": "Bitrate critical",
+      "default": 15,
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "unit": "Mbps",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Red alarm when bitrate is at or below this value."
+    },
+    "latency_warn": {
+      "type": "int",
+      "label": "Latency warning",
+      "default": 35,
+      "min": 15,
+      "max": 120,
+      "step": 5,
+      "unit": "ms",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Orange alarm when latency is at or above this value."
+    },
+    "latency_crit": {
+      "type": "int",
+      "label": "Latency critical",
+      "default": 50,
+      "min": 15,
+      "max": 120,
+      "step": 5,
+      "unit": "ms",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Red alarm when latency is at or above this value."
+    },
+    "battery_alerts": {
+      "type": "enum",
+      "label": "Battery alerts",
+      "default": "Off",
+      "live": true,
+      "options": [
+        "Off",
+        "On"
+      ],
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Counts every % text as a battery, so another percentage can turn red too."
+    },
+    "battery_warn": {
+      "type": "int",
+      "label": "Battery warning",
+      "default": 30,
+      "min": 5,
+      "max": 80,
+      "step": 5,
+      "unit": "%",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ],
+        "battery_alerts": [
+          "On"
+        ]
+      },
+      "help": "Orange alarm when battery is at or below this value."
+    },
+    "battery_crit": {
+      "type": "int",
+      "label": "Battery critical",
+      "default": 15,
+      "min": 5,
+      "max": 80,
+      "step": 5,
+      "unit": "%",
+      "live": true,
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ],
+        "battery_alerts": [
+          "On"
+        ]
+      },
+      "help": "Red alarm when battery is at or below this value."
     }
   }
 }
