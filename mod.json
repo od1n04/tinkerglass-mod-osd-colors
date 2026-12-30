@@ -9,10 +9,13 @@
   "name": "OSD Colors",
   "version": "0.2.0",
   "summary": "Colours DJI's own white OSD text with optional dynamic orange/red alarms.",
-  "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour, and dynamically highlights bitrate, latency and battery in orange (warning) or red (critical) when thresholds are crossed. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
+  "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour, and highlights bitrate, latency and, if turned on, percentages in orange (warning) or red (critical) when thresholds are crossed. An aid only: keep watching DJI's own warnings. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
   "authors": [
     {
       "name": "Odin"
+    },
+    {
+      "name": "Mick51"
     }
   ],
   "license": "AGPL-3.0-or-later",
@@ -73,7 +76,7 @@
         "On",
         "Off"
       ],
-      "help": "Highlight bitrate, latency and battery in orange (warning) or red (critical)."
+      "help": "Bitrate and latency in orange (warning) or red (critical)."
     },
     "bitrate_warn": {
       "type": "int",
@@ -139,6 +142,22 @@
       },
       "help": "Red alarm when latency is at or above this value."
     },
+    "battery_alerts": {
+      "type": "enum",
+      "label": "Battery alerts",
+      "default": "Off",
+      "live": true,
+      "options": [
+        "Off",
+        "On"
+      ],
+      "when": {
+        "dynamic_alerts": [
+          "On"
+        ]
+      },
+      "help": "Counts every % text as a battery, so another percentage can turn red too."
+    },
     "battery_warn": {
       "type": "int",
       "label": "Battery warning",
@@ -150,6 +169,9 @@
       "live": true,
       "when": {
         "dynamic_alerts": [
+          "On"
+        ],
+        "battery_alerts": [
           "On"
         ]
       },
@@ -166,6 +188,9 @@
       "live": true,
       "when": {
         "dynamic_alerts": [
+          "On"
+        ],
+        "battery_alerts": [
           "On"
         ]
       },

@@ -6,7 +6,7 @@
  *
  *   EwLoadResource   remembers the font objects of the four OSD faces
  *   ViewsText_Draw   draws a WHITE text in one of those faces in vertical strips, each in its own
- *                    colour, or in solid orange/red when a dynamic alert threshold is crossed,
+ *                    colour, or in orange/red when a dynamic alert threshold is crossed,
  *                    by setting the view's colour for the duration of the draw
  *
  * and CoreRoot__DoesNeedUpdate, only to know the UI's root group: after a change of the settings the mod
@@ -47,21 +47,23 @@ static const tg_host *H;
 /* ---- palettes & alert colours ------------------------------------------------- */
 
 #define MAXC 8
-typedef struct { const char *name; int n; XColor c[MAXC]; } palette;
+typedef struct { const char *name; int n; XColor c[MAXC]; int warm; } palette;   /* warm: has red or orange */
 #define C(h) { (h) >> 16 & 255, (h) >> 8 & 255, (h) & 255, 255 }
 static const palette PAL[] = {
-    { "Rainbow", 7, { C(0xFF3B3B), C(0xFF9327), C(0xFFDD33), C(0x6BFF33), C(0x33EEFF), C(0x5C98FF), C(0xC07BFF) } },
-    { "Neon",    3, { C(0xFF4FD8), C(0x33EEFF), C(0xB4FF2B) } },
-    { "Fire",    4, { C(0xFF5A3C), C(0xFF8A2A), C(0xFFB31F), C(0xFFE14A) } },
-    { "Pink",    1, { C(0xFF4FD8) } },
-    { "Cyan",    1, { C(0x33EEFF) } },
-    { "Green",   1, { C(0x6BFF33) } },
-    { "Orange",  1, { C(0xFF9327) } },
+    { "Rainbow", 7, { C(0xFF3B3B), C(0xFF9327), C(0xFFDD33), C(0x6BFF33), C(0x33EEFF), C(0x5C98FF), C(0xC07BFF) }, 1 },
+    { "Neon",    3, { C(0xFF4FD8), C(0x33EEFF), C(0xB4FF2B) }, 0 },
+    { "Fire",    4, { C(0xFF5A3C), C(0xFF8A2A), C(0xFFB31F), C(0xFFE14A) }, 1 },
+    { "Pink",    1, { C(0xFF4FD8) }, 0 },
+    { "Cyan",    1, { C(0x33EEFF) }, 0 },
+    { "Green",   1, { C(0x6BFF33) }, 0 },
+    { "Orange",  1, { C(0xFF9327) }, 1 },
 };
 #define NPAL ((int)(sizeof PAL / sizeof *PAL))
 
 static const XColor COL_WARN = C(0xFF9327);  /* orange: simple alarm */
 static const XColor COL_CRIT = C(0xFF2B2B);  /* red: critical alarm */
+static const XColor COL_WHITE = C(0xFFFFFF);
+#define ALERT_STRIP 12                   /* alert colour and white in turn, where the palette has red or orange itself */
 
 static int g_pal = -1;                   /* index into PAL, -1 = DJI's white */
 static int g_strip = 24;                 /* strip width in pixels */
@@ -70,6 +72,7 @@ static int g_bitrate_warn = 25;          /* Mbps (<= warn -> orange) */
 static int g_bitrate_crit = 15;          /* Mbps (<= crit -> red) */
 static int g_latency_warn = 35;          /* ms   (>= warn -> orange) */
 static int g_latency_crit = 50;          /* ms   (>= crit -> red) */
+static int g_battery = 0;                /* 1 = every "%" text counts as a battery */
 static int g_battery_warn = 30;          /* %    (<= warn -> orange) */
 static int g_battery_crit = 15;          /* %    (<= crit -> red) */
 
@@ -103,6 +106,8 @@ static void settings_read(void) {
             dyn = 1;
     }
 
+    int bat = H->cfg_get(NULL, "battery_alerts", v, sizeof v) > 0 && !strcmp(v, "On");
+
     int br_w = parse_int_cfg("bitrate_warn", 25, 1, 100);
     int br_c = parse_int_cfg("bitrate_crit", 15, 1, 100);
     int lat_w = parse_int_cfg("latency_warn", 35, 10, 200);
@@ -113,6 +118,7 @@ static void settings_read(void) {
     __atomic_store_n(&g_strip, strip, __ATOMIC_RELAXED);
     __atomic_store_n(&g_pal, pal, __ATOMIC_RELAXED);
     __atomic_store_n(&g_dyn_alerts, dyn, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_battery, bat, __ATOMIC_RELAXED);
     __atomic_store_n(&g_bitrate_warn, br_w, __ATOMIC_RELAXED);
     __atomic_store_n(&g_bitrate_crit, br_c, __ATOMIC_RELAXED);
     __atomic_store_n(&g_latency_warn, lat_w, __ATOMIC_RELAXED);
@@ -168,15 +174,15 @@ static int find_colour(const void *view, XColor want, int *at) {
 
 static void measure_string(void *v) {
     void (*set_str)(void *, const void *) = (void (*)(void *, const void *))dlsym(RTLD_DEFAULT, "ViewsText_OnSetString");
-    const void *(*new_str)(const char *, int) = (const void *(*)(const char *, int))dlsym(RTLD_DEFAULT, "EwNewStringAnsi");
+    const void *(*new_str)(const char *) = (const void *(*)(const char *))dlsym(RTLD_DEFAULT, "EwNewStringAnsi");
     if (!set_str || !new_str) {
         TG_LOG(H, TG_WARN, "dynamic alerts off: missing%s%s",
                set_str ? "" : " ViewsText_OnSetString",
                new_str ? "" : " EwNewStringAnsi");
         return;
     }
-    const void *s1 = new_str("A", 1);
-    const void *s2 = new_str("B", 1);
+    const void *s1 = new_str("A");
+    const void *s2 = new_str("B");
     if (!s1 || !s2 || s1 == s2) {
         TG_LOG(H, TG_WARN, "dynamic alerts off: failed to allocate probe strings");
         return;
@@ -304,6 +310,7 @@ static int eval_alert(const char *s) {
         ascii_lower(p[2]) == 'p' && ascii_lower(p[3]) == 's' && !is_alpha(p[4])) {
         int crit = __atomic_load_n(&g_bitrate_crit, __ATOMIC_RELAXED) * 10;
         int warn = __atomic_load_n(&g_bitrate_warn, __ATOMIC_RELAXED) * 10;
+        if (val10 == 0) return 0;        /* no link: nothing is received, so there is no value to judge */
         if (val10 <= crit) return 2;
         if (val10 <= warn) return 1;
         return 0;
@@ -318,8 +325,8 @@ static int eval_alert(const char *s) {
         return 0;
     }
 
-    /* Battery: "%" (lower is worse) */
-    if (p[0] == '%') {
+    /* Battery: "%" (lower is worse). The text does not say what the percentage is of, hence its own switch */
+    if (p[0] == '%' && __atomic_load_n(&g_battery, __ATOMIC_RELAXED)) {
         int crit = __atomic_load_n(&g_battery_crit, __ATOMIC_RELAXED) * 10;
         int warn = __atomic_load_n(&g_battery_warn, __ATOMIC_RELAXED) * 10;
         if (val10 <= crit) return 2;
@@ -330,12 +337,36 @@ static int eval_alert(const char *s) {
     return 0;
 }
 
-static int view_alert_level(const void *self) {
+/* Logs each kind of text with a number once per start (digits as 0, at most KINDS lines), with the place it
+ * is drawn at: shows on the goggles whether DJI keeps value and unit in one text, and which "%" there are. */
+#define KINDS 24
+static void log_kind(const char *s, XRect clip) {
+    static uint32_t seen[KINDS];
+    static int n;
+    char k[33];
+    int digits = 0, i = 0;
+    uint32_t h = 2166136261u;
+    if (n >= KINDS) return;
+    for (; s[i] && i < 32; i++) {
+        int d = s[i] >= '0' && s[i] <= '9';
+        digits |= d;
+        k[i] = d ? '0' : s[i];
+        h = (h ^ (uint8_t)k[i]) * 16777619u;
+    }
+    k[i] = 0;
+    if (!digits) return;
+    for (int j = 0; j < n; j++) if (seen[j] == h) return;
+    seen[n++] = h;
+    TG_LOG(H, TG_INFO, "text \"%s\" near %d,%d", k, clip.x1, clip.y1);
+}
+
+static int view_alert_level(const void *self, XRect clip) {
     if (!g_str_ready || !__atomic_load_n(&g_dyn_alerts, __ATOMIC_RELAXED)) return 0;
     void *xstr = NULL;
     if (peek(&xstr, (const char *)self + g_str_at, sizeof xstr) != 0 || !xstr) return 0;
     char buf[33];
     if (peek_ascii(buf, sizeof buf, xstr) <= 0) return 0;
+    log_kind(buf, clip);
     return eval_alert(buf);
 }
 
@@ -405,21 +436,20 @@ EXPORT void ViewsText_Draw(void *self, void *canvas, XRect clip, XPoint at, int 
     }
     if (!mine) { real(self, canvas, clip, at, opacity, blend); return; }
 
-    int alert = view_alert_level(self);
-    if (alert > 0) {
-        put(self, alert == 2 ? COL_CRIT : COL_WARN, was);
-        real(self, canvas, clip, at, opacity, blend);
-        for (int i = 0; i < g_cols; i++) memcpy((char *)self + g_col_at[i], &was[i], 4);
-        return;
-    }
-
-    if (pal < 0) {
+    int alert = view_alert_level(self, clip);
+    if (alert == 0 && pal < 0) {
         real(self, canvas, clip, at, opacity, blend);
         return;
     }
 
-    const palette *p = &PAL[pal];
+    const palette *p = pal >= 0 ? &PAL[pal] : NULL;
     int w = __atomic_load_n(&g_strip, __ATOMIC_RELAXED);
+    palette warning;
+    if (alert > 0) {
+        warning = (palette){ "", p && p->warm ? 2 : 1, { alert == 2 ? COL_CRIT : COL_WARN, COL_WHITE }, 0 };
+        p = &warning;
+        w = ALERT_STRIP;
+    }
     if (p->n == 1 || clip.x1 < -4096 || clip.x2 > 8192 || clip.x2 <= clip.x1) {
         put(self, p->c[0], was);
         real(self, canvas, clip, at, opacity, blend);

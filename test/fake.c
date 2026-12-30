@@ -14,9 +14,9 @@ void*EwNewObjectIndirect(const void*v,int d){T*t=calloc(1,sizeof*t);t->vmt=(void
 void ViewsText_OnSetColor(T*t,K c){for(int i=0;i<4;i++)t->c[i]=c;}
 #endif
 #ifndef NOSTR
-const void*EwNewStringAnsi(const char*s,int n){
+const void*EwNewStringAnsi(const char*s){
     if(!s)return 0;
-    size_t len=n<0?strlen(s):(size_t)n;
+    size_t len=strlen(s);
     uint16_t*u=calloc(len+1,sizeof(uint16_t));
     for(size_t i=0;i<len;i++)u[i]=(unsigned char)s[i];
     return u;
