@@ -6,11 +6,26 @@
 #include "tg.h"
 typedef struct{int x1,y1,x2,y2;}R; typedef struct{int x,y;}P; typedef struct{unsigned char r,g,b,a;}K;
 extern long DuFontOSDFontSize32[],Other[],__vmt_ViewsText[]; extern K fb[40][400];
-void*EwLoadResource(const void*,const void*);void*EwNewObjectIndirect(const void*,int);void ViewsText_OnSetFont(void*,void*);void ViewsText_Draw(void*,void*,R,P,int,int);
+void*EwLoadResource(const void*,const void*);void*EwNewObjectIndirect(const void*,int);
+void ViewsText_OnSetFont(void*,void*);void ViewsText_Draw(void*,void*,R,P,int,int);
+__attribute__((weak)) const void*EwNewStringAnsi(const char*,int);
+__attribute__((weak)) void ViewsText_OnSetString(void*,const void*);
 void tg_mod_changed(int);
 static char color[32]="Rainbow";
+static char dyn_alerts[16]="On";
 static void lg(char l,const char*c,const char*f,...){va_list a;va_start(a,f);printf("  [%c] ",l);vprintf(f,a);puts("");va_end(a);}
-static int cfg(const char*m,const char*k,char*o,int n){return snprintf(o,n,"%s",!strcmp(k,"color")?color:"24");}
+static int cfg(const char*m,const char*k,char*o,int n){
+    if(!strcmp(k,"color"))return snprintf(o,n,"%s",color);
+    if(!strcmp(k,"strip_width"))return snprintf(o,n,"24");
+    if(!strcmp(k,"dynamic_alerts"))return snprintf(o,n,"%s",dyn_alerts);
+    if(!strcmp(k,"bitrate_warn"))return snprintf(o,n,"25");
+    if(!strcmp(k,"bitrate_crit"))return snprintf(o,n,"15");
+    if(!strcmp(k,"latency_warn"))return snprintf(o,n,"35");
+    if(!strcmp(k,"latency_crit"))return snprintf(o,n,"50");
+    if(!strcmp(k,"battery_warn"))return snprintf(o,n,"30");
+    if(!strcmp(k,"battery_crit"))return snprintf(o,n,"15");
+    return 0;
+}
 static void(*job)(void*);static int jobs;static int post(void(*f)(void*),void*a){job=f;jobs++;return 0;}
 static tg_display_api disp={.ui_post=post};static const void*svc(const char*n,int v){return !strcmp(n,"display")&&v<=3?&disp:0;}
 extern int invalidated;extern void*inv_root;extern R inv;int CoreRoot__DoesNeedUpdate(void*);
@@ -26,7 +41,32 @@ int main(void){
  for(int y=2;y<30;y++)for(int x=3;x<203;x++)assert(fb[y][x].a==255);
  K full[400];memcpy(full,fb[5],sizeof full);
  memset(fb,0,sizeof(K)*40*400);R q={90,2,131,30};ViewsText_Draw(t,0,q,p,255,1);for(int x=90;x<131;x++)assert(!memcmp(&fb[5][x],&full[x],4));puts("partial redraw matches");
- if(expect>1){strcpy(color,"Pink");tg_mod_changed(1);DRAW;assert(uniq()==1&&fb[5][9].g==0x4f);strcpy(color,"Off");tg_mod_changed(1);DRAW;assert(fb[5][9].g==255);strcpy(color,"Neon");tg_mod_changed(1);puts("live switch works");}
+ if(expect>1){strcpy(color,"Pink");tg_mod_changed(1);DRAW;assert(uniq()==1&&fb[5][9].g==0x4f);strcpy(color,"Off");tg_mod_changed(1);DRAW;assert(fb[5][9].g==255);strcpy(color,"Rainbow");tg_mod_changed(1);puts("live switch works");}
+ if(expect>1 && EwNewStringAnsi && ViewsText_OnSetString){
+  K orange={0xFF,0x93,0x27,255}, crit={0xFF,0x2B,0x2B,255}, white={255,255,255,255};
+  /* Normal values keep the selected palette */
+  ViewsText_OnSetString(t,EwNewStringAnsi("50.0 Mbps",-1));DRAW;assert(uniq()==9);
+  ViewsText_OnSetString(t,EwNewStringAnsi("22 ms",-1));DRAW;assert(uniq()==9);
+  ViewsText_OnSetString(t,EwNewStringAnsi("85%",-1));DRAW;assert(uniq()==9);
+  /* Simple alarms -> solid orange */
+  ViewsText_OnSetString(t,EwNewStringAnsi("20.0 Mbps",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&orange,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("40 ms",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&orange,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("25%",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&orange,4));
+  /* Critical alarms -> solid red */
+  ViewsText_OnSetString(t,EwNewStringAnsi("10.5 Mbps",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&crit,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("60 ms",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&crit,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("10%",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&crit,4));
+  /* Color Off + dynamic alerts On -> normal stays white, alarm turns orange/red */
+  strcpy(color,"Off");tg_mod_changed(1);
+  ViewsText_OnSetString(t,EwNewStringAnsi("50.0 Mbps",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&white,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("20.0 Mbps",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&orange,4));
+  ViewsText_OnSetString(t,EwNewStringAnsi("10.0 Mbps",-1));DRAW;assert(uniq()==1&&!memcmp(&fb[5][9],&crit,4));
+  /* Dynamic alerts Off -> alarm text falls back to normal colour */
+  strcpy(dyn_alerts,"Off");strcpy(color,"Rainbow");tg_mod_changed(1);
+  ViewsText_OnSetString(t,EwNewStringAnsi("10.0 Mbps",-1));DRAW;assert(uniq()==9);
+  strcpy(dyn_alerts,"On");ViewsText_OnSetString(t,0);tg_mod_changed(1);
+  puts("dynamic alerts work");
+ }
  int root;assert(CoreRoot__DoesNeedUpdate(&root)==1);jobs=0;if(job)job(0);invalidated=0;
  for(int i=0;i<5;i++)tg_mod_changed(1);assert(jobs==1);job(0);assert(invalidated==1&&inv_root==&root&&inv.x2==1920&&inv.y2==1080);tg_mod_changed(1);assert(jobs==2);tg_mod_changed(2);assert(jobs==2);puts("a changed setting redraws once");
  ViewsText_OnSetFont(t,o);DRAW;assert(uniq()==1&&fb[5][9].g==255);puts("other font untouched");
