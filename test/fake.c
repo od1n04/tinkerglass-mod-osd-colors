@@ -14,3 +14,5 @@ void ViewsText_OnSetColor(T*t,K c){for(int i=0;i<4;i++)t->c[i]=c;}
 #endif
 void ViewsText_OnSetFont(T*t,void*f){t->font=f;}
 void ViewsText_Draw(T*t,void*cv,R c,P at,int o,int b){for(int y=c.y1;y<c.y2;y++)for(int x=c.x1;x<c.x2;x++){if(fb[y][x].a)abort();fb[y][x]=t->c[0];}}
+int CoreRoot__DoesNeedUpdate(void*r){return 1;}
+int invalidated;void*inv_root;R inv;void CoreGroup__InvalidateArea(void*r,R a){invalidated++;inv_root=r;inv=a;}

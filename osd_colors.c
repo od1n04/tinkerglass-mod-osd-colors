@@ -2,11 +2,14 @@
  * osd_colors - colours for the goggles' own OSD text (battery, bitrate, timer ...).
  *
  * DJI draws these readouts as Embedded Wizard text views in the DuFontOSDFontSize* faces, one colour
- * per view. This mod interposes two functions other tinkerglass mods already use on the goggles:
+ * per view. This mod interposes functions that tinkerglass itself or other mods already use on the goggles:
  *
  *   EwLoadResource   remembers the font objects of the four OSD faces
  *   ViewsText_Draw   draws a WHITE text in one of those faces in vertical strips, each in its own
  *                    colour, by setting the view's colour for the duration of the draw
+ *
+ * and CoreRoot__DoesNeedUpdate, only to know the UI's root group: after a change of the settings the mod
+ * asks for one redraw of the screen, or a text that stands still would keep its old colour.
  *
  * Nothing of the UI's state changes: the colour is put back right after the draw. Texts that are not
  * white (DJI's yellow and red warnings) and every other font are never touched.
@@ -216,14 +219,47 @@ EXPORT void ViewsText_Draw(void *self, void *canvas, XRect clip, XPoint at, int 
     for (int i = 0; i < g_cols; i++) memcpy((char *)self + g_col_at[i], &was[i], 4);
 }
 
+/* ---- redraw after a change of the settings ------------------------------------------- */
+
+static void *volatile g_root;            /* the UI's root group */
+static const tg_display_api *g_display;
+static volatile int g_redraw_queued;     /* a slider sends many changes: one redraw at a time */
+
+EXPORT int CoreRoot__DoesNeedUpdate(void *root) {
+    static int (*real)(void *);
+    if (!real) real = (int (*)(void *))dlsym(RTLD_NEXT, "CoreRoot__DoesNeedUpdate");
+    __atomic_store_n(&g_root, root, __ATOMIC_RELEASE);
+    return real ? real(root) : 0;
+}
+
+/* UI thread: Embedded Wizard objects may only be touched there */
+static void redraw_ui(void *arg) {
+    (void)arg;
+    __atomic_store_n(&g_redraw_queued, 0, __ATOMIC_RELEASE);
+    void *root = __atomic_load_n(&g_root, __ATOMIC_ACQUIRE);
+    void (*invalidate)(void *, XRect) = (void (*)(void *, XRect))dlsym(RTLD_DEFAULT, "CoreGroup__InvalidateArea");
+    if (root && invalidate) invalidate(root, (XRect){ 0, 0, 1920, 1080 });
+    else TG_LOG(H, TG_WARN, "no redraw: %s", root ? "CoreGroup__InvalidateArea is missing" : "no root yet");
+}
+
+static void redraw(void) {
+    if (!g_display || __atomic_exchange_n(&g_redraw_queued, 1, __ATOMIC_ACQ_REL)) return;
+    if (g_display->ui_post(redraw_ui, NULL) < 0) __atomic_store_n(&g_redraw_queued, 0, __ATOMIC_RELEASE);
+}
+
 /* ---- loader ------------------------------------------------------------------------- */
 
 EXPORT void tg_mod_changed(int what) {
-    if (H && (what & TG_CHANGED_CONFIG)) settings_read();
+    if (!H || !(what & TG_CHANGED_CONFIG)) return;
+    settings_read();
+    int pal = __atomic_load_n(&g_pal, __ATOMIC_RELAXED);
+    TG_LOG(H, TG_INFO, "colour %s, strips %d px", pal < 0 ? "off" : PAL[pal].name, __atomic_load_n(&g_strip, __ATOMIC_RELAXED));
+    redraw();
 }
 
 EXPORT int tg_mod_init(const tg_host *host) {
     H = host;
+    g_display = H->service_get ? (const tg_display_api *)H->service_get(TG_SERVICE_DISPLAY, 2) : NULL;
     settings_read();
     TG_LOG(H, TG_INFO, "loaded, colour %s", g_pal < 0 ? "off" : PAL[g_pal].name);
     return 0;

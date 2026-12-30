@@ -10,7 +10,7 @@ goggles' **own** white OSD text (battery, bitrate, timer and more): rainbow, neo
 | Colour | Off, Rainbow, Neon, Fire, Pink, Cyan, Green, Orange |
 | Strip width | 12 to 96 px |
 
-Both apply live, the next time the UI redraws a text. The flight controller's overlay is not touched; the OSD Fonts mod does that.
+Both apply live. The flight controller's overlay is not touched; the OSD Fonts mod does that.
 
 ## How it works
 
@@ -20,6 +20,8 @@ hold coverage only, so a font cannot bring colour; the colour belongs to the tex
 - `EwLoadResource` is interposed to remember the font objects of those four faces.
 - `ViewsText_Draw` is interposed. A white text in one of those faces is drawn in vertical strips by narrowing the
   clip. The view's colour is set for each strip and put back before the function returns.
+- `CoreRoot__DoesNeedUpdate` is interposed only to learn the UI's root group. When a setting changes, the mod asks for
+  one redraw of the screen, on the UI's thread (`ui_post` of core.display).
 
 ## Safety
 
