@@ -3,8 +3,7 @@
 A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for the DJI Goggles 3 that colours the
 goggles' **own** white OSD text (battery, bitrate, timer and more): rainbow, neon or fire strips, or one colour.
 
-> **Status: experimental.** Tested on a computer against a stand-in UI library.
-> **Not yet tested on goggles.** Update this line after the first test on a device.
+
 
 | Setting | Values |
 |---|---|
