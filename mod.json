@@ -7,7 +7,7 @@
   "sdk": "^1.0.0",
   "id": "osd_colors",
   "name": "OSD Colors",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Colours DJI's own white OSD text: battery, bitrate, timer and more.",
   "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
   "authors": [

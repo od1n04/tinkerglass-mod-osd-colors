@@ -17,6 +17,9 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE   /* process_vm_readv, RTLD_NEXT */
+#endif
 #include <dlfcn.h>
 #include <stdint.h>
 #include <string.h>

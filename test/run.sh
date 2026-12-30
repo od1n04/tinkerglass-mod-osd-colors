@@ -2,7 +2,7 @@
 # Host test against a stand-in UI library. Usage: test/run.sh <tinkerglass checkout>
 set -eu
 sdk="${1:?path of a tinkerglass checkout}/device/sdk"; here=$(cd "$(dirname "$0")" && pwd); out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-cc=${CC:-cc}; f="-g -std=gnu11 -Wall -Wno-unused -fPIC -D_GNU_SOURCE -I$sdk"
+cc=${CC:-cc}; f="-g -std=gnu11 -Wall -Wno-unused -fPIC -I$sdk"
 mkdir "$out/nocol"
 $cc $f -shared -Wl,-soname,libfake.so -o "$out/libfake.so" "$here/fake.c"
 $cc $f -DNOCOL -shared -Wl,-soname,libfake.so -o "$out/nocol/libfake.so" "$here/fake.c"
