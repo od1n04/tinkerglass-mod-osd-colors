@@ -9,14 +9,17 @@ goggles' **own** white OSD text (battery, bitrate, timer and more): rainbow, neo
 |---|---|
 | Colour | Off, Rainbow, Neon, Fire, Pink, Cyan, Green, Orange |
 | Strip width | 12 to 96 px |
-| Dynamic alerts | On, Off |
-| Bitrate warning, critical | orange at 25 Mbps or less, red at 15 Mbps or less |
-| Latency warning, critical | orange at 35 ms or more, red at 50 ms or more |
-| Battery alerts | Off, On; orange at 30 % or less, red at 15 % or less |
+| Dynamic alerts *(0.2.0)* | On, Off |
+| Bitrate warning, critical *(0.2.0)* | orange at 25 Mbps or less, red at 15 Mbps or less |
+| Latency warning, critical *(0.2.0)* | orange at 35 ms or more, red at 50 ms or more |
+| Battery alerts *(0.2.0)* | Off, On; orange at 30 % or less, red at 15 % or less |
 
 All apply live. The flight controller's overlay is not touched; the OSD Fonts mod does that.
 
 ## Dynamic alerts
+
+> **Coming in the next version, 0.2.0.** Not part of the current release 0.1.2. It is still to be tested on goggles and
+> will be released in the new year.
 
 Bitrate and latency turn orange or red when they cross a limit, also with the colour off. With Rainbow, Fire and
 Orange, which contain those colours themselves, an alert is drawn in strips of the alert colour and white.
