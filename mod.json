@@ -12,7 +12,7 @@
   "description": "Draws the goggles' own white OSD text in rainbow, neon or fire strips, or in one colour, and highlights bitrate, latency and, if turned on, percentages in orange (warning) or red (critical) when thresholds are crossed. An aid only: keep watching DJI's own warnings. DJI's yellow and red warnings keep their colour. The flight controller's overlay is not touched; use OSD Fonts for that.",
   "authors": [
     {
-      "name": "od1n04"
+      "name": "Od1n04"
     },
     {
       "name": "Mick51"
